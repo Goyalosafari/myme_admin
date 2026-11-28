@@ -26,6 +26,17 @@ class RegisterApiController extends Controller
 
     public function store(Request $request)
     {
+        // Referral code is optional, but if one is given it must belong to a real
+        // user — otherwise the referrer can never be found and no reward is paid.
+        $referredBy = null;
+        if ($request->filled('referral_code')) {
+            $referredBy = strtoupper(preg_replace('/\s+/', '', $request->referral_code));
+
+            if (!User::where('referral_code', $referredBy)->exists()) {
+                return response(['error' => ['Invalid referral code. Please check it or leave it empty.']], 422);
+            }
+        }
+
         // Mobile-only registration (no email/password)
         if ($request->filled('mobile') && !$request->filled('email')) {
             $validator = Validator::make($request->all(), [
@@ -43,7 +54,7 @@ class RegisterApiController extends Controller
                 'email'         => null,
                 'password'      => Hash::make(Str::random(32)),
                 'referral_code' => $this->generateReferralCode(),
-                'referred_by'   => $request->referral_code ?? null,
+                'referred_by'   => $referredBy,
             ]);
         } else {
             // Email + OTP + password registration — mobile is required too, so an
@@ -93,12 +104,20 @@ class RegisterApiController extends Controller
                 // This phone number already has an account (e.g. an earlier
                 // mobile-only signup) — attach the email/password to that same
                 // record instead of creating a duplicate user for one person.
+                // Keep a referral already on the account; never let someone refer themselves.
+                if (!$existingByPhone->referred_by && $referredBy && $referredBy !== $existingByPhone->referral_code) {
+                    $attributes['referred_by'] = $referredBy;
+                }
+                if (!$existingByPhone->referral_code) {
+                    $attributes['referral_code'] = $this->generateReferralCode();
+                }
+
                 $existingByPhone->update($attributes);
                 $user = $existingByPhone;
             } else {
                 $user = User::create($attributes + [
                     'referral_code' => $this->generateReferralCode(),
-                    'referred_by'   => $request->referral_code ?? null,
+                    'referred_by'   => $referredBy,
                 ]);
             }
         }
