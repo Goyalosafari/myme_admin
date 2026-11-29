@@ -168,7 +168,8 @@ Route::get('/notifications', [NotificationApiController::class, 'index']);
 
     Route::post('/delete-user', [UserApiController::class, 'deactivateUser']);
     
-        Route::post('/pass-user', [UserApiController::class, 'newPassword']);
+        // Disabled: it set a new password for any mobile number with no login or OTP check.
+// Route::post('/pass-user', [UserApiController::class, 'newPassword']);
     
   // Route::post('/createOrderBook', [OrderBookApiController::class, 'createOrderBook']);
 //Route::get('/ordersByUserId', [OrderApiController::class, 'ordersByUserId']);

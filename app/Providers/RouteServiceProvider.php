@@ -50,13 +50,16 @@ class RouteServiceProvider extends ServiceProvider
         // a few customers opening the app together exhausted it and everyone got
         // 429s, which the app shows as empty screens ("No data available").
         // Key by customer instead (token, else the user_id the app sends), and
-        // keep a generous per-IP ceiling for anonymous traffic.
+        // keep a generous per-IP ceiling for all traffic. The ceiling matters:
+        // user_id comes from the caller, so without it someone stepping through
+        // IDs would get a fresh allowance for every ID.
         RateLimiter::for('api', function (Request $request) {
             $userId = $request->user()?->id ?: $request->input('user_id');
+            $perIp  = Limit::perMinute(600)->by('ip:' . $request->ip());
 
             return $userId
-                ? Limit::perMinute(300)->by('user:' . $userId)
-                : Limit::perMinute(600)->by('ip:' . $request->ip());
+                ? [$perIp, Limit::perMinute(300)->by('user:' . $userId)]
+                : $perIp;
         });
 
         // Routes that send an SMS / email cost money and can be abused, so they
