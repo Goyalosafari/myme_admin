@@ -29,8 +29,13 @@ class RegisterApiController extends Controller
         // Referral code is optional, but if one is given it must belong to a real
         // user — otherwise the referrer can never be found and no reward is paid.
         $referredBy = null;
-        if ($request->filled('referral_code')) {
-            $referredBy = strtoupper(preg_replace('/\s+/', '', $request->referral_code));
+        $code = strtoupper(preg_replace('/\s+/', '', (string) $request->referral_code));
+
+        // The mobile app currently shows the fixed text "BL4FF" to every user as
+        // their code. It belongs to nobody, so ignore it instead of blocking the
+        // signup. Remove this once the app shows each user's own referral_code.
+        if ($code !== '' && $code !== 'BL4FF') {
+            $referredBy = $code;
 
             if (!User::where('referral_code', $referredBy)->exists()) {
                 return response(['error' => ['Invalid referral code. Please check it or leave it empty.']], 422);
